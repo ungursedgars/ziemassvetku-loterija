@@ -8,6 +8,7 @@ const NAMES = ['Anna', 'Jānis', 'Līga', 'Mārtiņš', 'Ilze', 'Kārlis', 'Zane
 const g = makeGas(NAMES, { 'Nosaukums': 'Ziemassvētku loterija', 'Budžets': '20 EUR' });
 const DOCS = path.join(__dirname, '..', 'docs');
 const PORT = Number(process.env.PORT || 8765);
+const DELAY = Number(process.env.DELAY || 1500); // imitē Apps Script atbildes laiku
 
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
@@ -19,11 +20,11 @@ http.createServer((req, res) => {
     }
     let body = '';
     req.on('data', (c) => (body += c));
-    req.on('end', () => {
+    req.on('end', () => setTimeout(() => {
       const out = g.ctx.doPost({ postData: { contents: body } });
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(out.body);
-    });
+    }, DELAY));
     return;
   }
   const file = path.join(DOCS, url.pathname === '/' ? 'index.html' : path.normalize(url.pathname));
