@@ -48,7 +48,7 @@ function makeGas(names, settings) {
         remove: (k) => { delete cache[k]; }
       })
     },
-    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    LockService: { getScriptLock: () => ({ waitLock() {}, tryLock() { return true; }, releaseLock() {} }) },
     Utilities: {
       DigestAlgorithm: { SHA_256: 'sha256' },
       getUuid: () => crypto.randomUUID(),

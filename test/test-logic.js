@@ -37,7 +37,15 @@ assert.strictEqual(s.total, 10); assert.strictEqual(s.budget, '20 EUR'); assert.
 
 const d = post(g, { action: 'draw', name: 'Mārtiņš', pin: '0420' });
 assert.ok(d.ok);
-assert.strictEqual(post(g, { action: 'draw', name: 'Mārtiņš', pin: '0420' }).alreadyDrawn, true);
+// atkārtota izloze ar to pašu kodu atdod to pašu rezultātu (droši atkārtot pēc tīkla kļūdas)
+const again = post(g, { action: 'draw', name: 'Mārtiņš', pin: '0420' });
+assert.ok(again.ok && again.repeated && again.recipient === d.recipient, 'atkārtota izloze: ' + JSON.stringify(again));
+// ar citu kodu: atteikums un skaitās kā nepareizs mēģinājums
+const wrong = post(g, { action: 'draw', name: 'Mārtiņš', pin: '1111' });
+assert.ok(!wrong.ok && wrong.alreadyDrawn && wrong.error === 'Nepareizs PIN.', JSON.stringify(wrong));
+g.cache[Object.keys(g.cache)[0]] = '0';
+assert.strictEqual(JSON.parse(Object.values(g.props)[0]).taken.length, 1, 'atkārtota izloze neaizņēma otru saņēmēju');
+console.log('✓ atkārtota izloze ar to pašu kodu atdod to pašu rezultātu, ar citu kodu atsaka');
 assert.strictEqual(post(g, { action: 'reveal', name: 'Mārtiņš', pin: '0420' }).recipient, d.recipient);
 assert.strictEqual(post(g, { action: 'reveal', name: 'Anna', pin: '0420' }).notDrawn, true);
 assert.strictEqual(post(g, { action: 'draw', name: 'Nav', pin: '1111' }).ok, false);

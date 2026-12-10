@@ -373,7 +373,7 @@
     <section id="s-spin" class="center" hidden>
       <div style="padding-top:14px"><span class="gift shake">🎁</span></div>
       <div class="roulette" id="roulette"></div>
-      <p class="sub">Rūķi meklē tavu cilvēku...</p>
+      <p class="sub" id="spin-sub">Rūķi meklē tavu cilvēku...</p>
     </section>
 
     <!-- Rezultāts -->
@@ -402,6 +402,7 @@
   var API = isLocal ? '/api' : (window.LOTERIJA_API || '');
   // DEMO režīms: ja servera saites nav (piem., atverot tikai HTML failu) vai adresē ir ?demo
   var DEMO = !API || /[?&]demo(=|&|$)/.test(location.search);
+  var FLAKY = /[?&]flaky(=|&|$)/.test(location.search);
   var REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var state = null;
   var current = null;
@@ -494,11 +495,14 @@
     return burst;
   })();
 
-  // Apps Script atbild 1–5 s (aukstā startā ilgāk), tāpēc gaidām līdz 25 s un tad ziņojam par kļūdu
-  function api(body) {
+  // Apps Script parasti atbild 1–3 s, bet reizēm aizkavējas vai atgriež kļūdu.
+  // Tāpēc katru pieprasījumu mēģinām līdz 4 reizēm. Izloze serverī ir droša atkārtošanai:
+  // ja tā jau notikusi ar šo pašu kodu, serveris atdod to pašu rezultātu.
+  var TRIES = 4;
+  function apiOnce(body) {
     if (DEMO) return demoApi(body);
     var ctrl = window.AbortController ? new AbortController() : null;
-    var timer = ctrl && setTimeout(function () { ctrl.abort(); }, 25000);
+    var timer = ctrl && setTimeout(function () { ctrl.abort(); }, 15000);
     var opts = body
       // text/plain: pieprasījums bez CORS "preflight", ko Apps Script atbalsta
       ? { method: 'POST', body: JSON.stringify(body) }
@@ -507,6 +511,22 @@
     return fetch(body ? API : API + '?action=state', opts)
       .then(function (r) { return r.json(); })
       .finally(function () { if (timer) clearTimeout(timer); });
+  }
+  function api(body, onRetry) {
+    var attempt = 0;
+    function pause() { return new Promise(function (res) { setTimeout(res, 700 * attempt); }); }
+    function again() { if (onRetry) onRetry(attempt); return pause().then(go); }
+    function go() {
+      attempt++;
+      return apiOnce(body).then(function (r) {
+        if (r && r.retry && attempt < TRIES) return again();
+        return r;
+      }, function (e) {
+        if (attempt < TRIES) return again();
+        throw e;
+      });
+    }
+    return go();
   }
 
   // ---------- DEMO: tā pati izlozes loģika pārlūkā, bez šifrēšanas, ar ~1,5 s aizturi ----------
@@ -534,7 +554,7 @@
     return c.length ? c[Math.floor(Math.random() * c.length)] : null;
   }
   function demoApi(body) {
-    return new Promise(function (resolve) {
+    return new Promise(function (resolve, reject) {
       setTimeout(function () {
         var st = demoLoad(), r;
         if (!body) {
@@ -544,7 +564,8 @@
         } else if (!/^\d{4}$/.test(body.pin)) {
           r = { ok: false, error: 'PIN jābūt tieši 4 cipariem.' };
         } else if (body.action === 'draw') {
-          if (st.drawn[body.name]) r = { ok: false, error: 'Tu jau esi izlozējis. Ievadi savu PIN, lai redzētu rezultātu.', alreadyDrawn: true };
+          var ex = st.drawn[body.name];
+          if (ex) r = ex.pin === body.pin ? { ok: true, recipient: ex.to, repeated: true } : { ok: false, error: 'Nepareizs PIN.', alreadyDrawn: true };
           else {
             var rec = demoPick(st, body.name);
             st.drawn[body.name] = { pin: body.pin, to: rec }; st.taken.push(rec);
@@ -556,6 +577,8 @@
           r = !e ? { ok: false, error: 'Šis vārds vēl nav izlozējis.', notDrawn: true }
             : e.pin !== body.pin ? { ok: false, error: 'Nepareizs PIN.' } : { ok: true, recipient: e.to };
         }
+        // ?demo&flaky: katrs otrais pieprasījums "pazūd", lai pārbaudītu atkārtošanu
+        if (FLAKY && body && Math.random() < .5) return reject(new Error('demo tīkla kļūda'));
         resolve(r);
       }, body ? 1500 : 300);
     });
@@ -678,11 +701,12 @@
   // ---------- vārdu rulete gaidīšanas laikā ----------
   var rouletteTimer = null;
   function startRoulette() {
-    var pool = state.participants.map(function (p) { return p.name; }).filter(function (n) { return n !== current.name; });
+    // Griežas emoji, nevis vārdi, lai neviens nenoturētu ruletes vārdu par rezultātu
+    var pool = ['🦌', '⛄', '🎅', '🧝', '🐧', '🦊', '🍪', '⭐', '🔔', '🧦', '🎀', '🍭', '❄️', '🧸'];
     var el = $('roulette'), i = Math.floor(Math.random() * pool.length);
     function step() {
       el.innerHTML = '';
-      var s = document.createElement('span'); s.textContent = dativs(pool[i++ % pool.length]); el.appendChild(s);
+      var s = document.createElement('span'); s.textContent = pool[i++ % pool.length]; el.appendChild(s);
       rouletteTimer = setTimeout(step, 95);
     }
     step();
@@ -730,18 +754,31 @@
   $('draw-btn').onclick = function () {
     var code = $('code1').value, err = $('draw-err');
     if (code.length !== 4) { err.textContent = 'Ievadi 4 ciparus.'; badCode('code1'); return; }
+    err.textContent = '';
+    $('spin-sub').textContent = 'Rūķi meklē tavu cilvēku...';
     show('s-spin');
     startRoulette();
     var started = Date.now();
-    api({ action: 'draw', name: current.name, pin: code }).then(function (r) {
+    api({ action: 'draw', name: current.name, pin: code }, function () {
+      $('spin-sub').textContent = 'Serveris šodien kūtrs, mēģinu vēlreiz... ⏳';
+    }).then(function (r) {
       var wait = Math.max(0, 2200 - (Date.now() - started));
       setTimeout(function () {
         if (r.ok) { current.drawn = true; return showResult(r.recipient); }
         stopRoulette();
-        if (r.alreadyDrawn) { current.drawn = true; choose(current); return; }
+        if (r.alreadyDrawn) {
+          current.drawn = true; choose(current);
+          $('reveal-err').textContent = /Pārāk daudz/.test(r.error || '') ? r.error
+            : 'Šim vārdam jau ir izloze ar citu kodu. Ievadi savu kodu.';
+          return;
+        }
         show('s-draw'); err.textContent = msg(r.error);
       }, wait);
-    }).catch(function () { stopRoulette(); show('s-draw'); err.textContent = 'Neizdevās sazināties ar serveri. Mēģini vēlreiz.'; });
+    }).catch(function () {
+      // Kods paliek rūtiņās: atkārtota izloze ar to pašu kodu ir droša
+      stopRoulette(); show('s-draw');
+      err.textContent = 'Neizdevās sazināties ar serveri. Spied "Izlozēt" vēlreiz, kods paliek tas pats.';
+    });
   };
 
   $('reveal-btn').onclick = function () {
@@ -753,7 +790,7 @@
       if (r.ok) return showResult(r.recipient);
       err.textContent = msg(r.error);
       if (/Nepareizs/.test(r.error || '')) badCode('code2'); else drawCode('code2');
-    }).catch(function () { btn.classList.remove('busy'); busy(btn, false); drawCode('code2'); err.textContent = 'Serveris neatbild. Pamēģini vēlreiz.'; });
+    }).catch(function () { btn.classList.remove('busy'); busy(btn, false); drawCode('code2'); err.textContent = 'Neizdevās sazināties ar serveri. Spied "Rādīt rezultātu" vēlreiz.'; });
   };
 
   Array.prototype.forEach.call(document.querySelectorAll('[data-back]'), function (b) {

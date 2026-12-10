@@ -35,7 +35,7 @@ function doPost(e) {
     if (req.action === 'reveal') return json_(reveal_(String(req.name || ''), String(req.pin || '')));
     return json_({ ok: false, error: 'Nezināma darbība.' });
   } catch (err) {
-    return json_({ ok: false, error: 'Servera kļūda: ' + err.message });
+    return json_({ ok: false, error: 'Servera kļūda: ' + err.message, retry: true });
   }
 }
 
@@ -126,7 +126,7 @@ function validPin_(pin) { return /^\d{4}$/.test(pin); }
 function draw_(name, pin) {
   if (!validPin_(pin)) return { ok: false, error: 'PIN jābūt tieši 4 cipariem.' };
   var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  if (!lock.tryLock(20000)) return { ok: false, error: 'Serveris aizņemts, mēģini vēlreiz.', retry: true };
   try {
     var st = loadState_();
     if (!st) {
@@ -135,7 +135,14 @@ function draw_(name, pin) {
       st = { participants: names, drawn: {}, taken: [] };
     }
     if (st.participants.indexOf(name) < 0) return { ok: false, error: 'Šāda vārda nav sarakstā.' };
-    if (st.drawn[name]) return { ok: false, error: 'Tu jau esi izlozējis. Ievadi savu PIN, lai redzētu rezultātu.', alreadyDrawn: true };
+    if (st.drawn[name]) {
+      // Droši atkārtot: ja izloze jau notikusi (piem., atbilde iepriekš nenonāca līdz telefonam)
+      // un kods sakrīt, atdodam to pašu rezultātu. Nepareizs kods skaitās kā nepareizs mēģinājums.
+      var again = reveal_(name, pin);
+      if (again.ok) return { ok: true, recipient: again.recipient, repeated: true };
+      again.alreadyDrawn = true;
+      return again;
+    }
 
     var recipient = pickRecipient_(st, name);
     if (!recipient) return { ok: false, error: 'Neizdevās izlozēt. Uzraksti organizatoram.' };
