@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="lv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ziemassvētku loterija</title>
+<meta name="description" content="Izvēlies savu vārdu un uzzini, kam šogad dāvināsi.">
+<meta property="og:title" content="🎄 Ziemassvētku loterija">
+<meta property="og:description" content="Izvēlies savu vārdu un uzzini, kam šogad dāvināsi.">
+<meta name="theme-color" content="#7a1f2b">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
+<style>
+  :root {
+    --bg: #fbf6ef;
+    --card: #ffffff;
+    --ink: #2b1d1a;
+    --muted: #7d6b63;
+    --red: #9b2335;
+    --red-dark: #7a1f2b;
+    --green: #2f6b4f;
+    --line: #eadfd3;
+    --gold: #c9973e;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  header {
+    background: var(--red-dark);
+    background-image: radial-gradient(circle at 20% 30%, rgba(255,255,255,.08) 0 2px, transparent 3px),
+                      radial-gradient(circle at 70% 60%, rgba(255,255,255,.08) 0 2px, transparent 3px),
+                      radial-gradient(circle at 45% 85%, rgba(255,255,255,.08) 0 1.5px, transparent 2.5px);
+    background-size: 60px 60px, 80px 80px, 50px 50px;
+    color: #fff;
+    padding: 28px 20px 56px;
+    text-align: center;
+  }
+  header .emoji { font-size: 40px; line-height: 1; }
+  header h1 { margin: 10px 0 6px; font-size: 26px; font-weight: 700; letter-spacing: -.01em; }
+  header p { margin: 0; opacity: .85; font-size: 15px; }
+  main { max-width: 460px; margin: -36px auto 40px; padding: 0 16px; }
+  .card {
+    background: var(--card);
+    border-radius: 18px;
+    box-shadow: 0 1px 2px rgba(60,30,20,.06), 0 8px 24px rgba(60,30,20,.08);
+    padding: 22px 20px;
+  }
+  .rules { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 18px; }
+  .chip {
+    background: #f6ece2; color: var(--ink); border-radius: 999px; padding: 6px 12px;
+    font-size: 14px; font-weight: 600;
+  }
+  h2 { font-size: 19px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 14px; margin: 0 0 16px; }
+  .progress { height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; margin: 6px 0 4px; }
+  .progress > div { height: 100%; background: var(--green); width: 0; transition: width .5s; }
+  .progress-label { font-size: 13px; color: var(--muted); text-align: right; margin-bottom: 14px; }
+  .names { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .name {
+    appearance: none; border: 1.5px solid var(--line); background: #fff; border-radius: 12px;
+    padding: 13px 10px; font: inherit; font-size: 16px; font-weight: 600; color: var(--ink);
+    cursor: pointer; text-align: center; transition: border-color .15s, transform .05s;
+  }
+  .name:hover { border-color: var(--red); }
+  .name:active { transform: scale(.98); }
+  .name.done { background: #f4f8f5; border-color: #d4e5da; color: var(--green); }
+  .name.done::after { content: " ✓"; }
+  label { display: block; font-size: 14px; font-weight: 600; margin: 14px 0 6px; }
+  input.pin {
+    width: 100%; font: inherit; font-size: 28px; letter-spacing: .5em; text-align: center;
+    padding: 12px 0 12px .5em; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink);
+  }
+  input.pin:focus { outline: none; border-color: var(--red); box-shadow: 0 0 0 3px rgba(155,35,53,.12); }
+  .btn {
+    display: block; width: 100%; margin-top: 18px; padding: 15px; border: 0; border-radius: 12px;
+    background: var(--red); color: #fff; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer;
+  }
+  .btn:hover { background: var(--red-dark); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .link {
+    display: block; margin: 14px auto 0; background: none; border: 0; color: var(--muted);
+    font: inherit; font-size: 15px; text-decoration: underline; cursor: pointer;
+  }
+  .err { color: var(--red); font-size: 14px; margin-top: 12px; min-height: 1em; font-weight: 600; }
+  .warn {
+    background: #fff7e6; border: 1px solid #f0dcb0; border-radius: 12px; padding: 12px 14px;
+    font-size: 14px; line-height: 1.45; margin-bottom: 4px;
+  }
+  .center { text-align: center; }
+  .result-label { color: var(--muted); font-size: 15px; margin: 6px 0 2px; }
+  .result-name { font-size: 40px; font-weight: 800; color: var(--red); margin: 4px 0 14px; letter-spacing: -.02em; word-break: break-word; }
+  .gift { font-size: 64px; line-height: 1; display: inline-block; }
+  .shake { animation: shake .45s ease-in-out infinite; }
+  @keyframes shake {
+    0%,100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); }
+  }
+  .pop { animation: pop .5s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .note { font-size: 14px; color: var(--muted); line-height: 1.5; }
+  .spinner {
+    width: 28px; height: 28px; border: 3px solid var(--line); border-top-color: var(--red);
+    border-radius: 50%; animation: spin .8s linear infinite; margin: 24px auto;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  footer { text-align: center; font-size: 12px; color: var(--muted); padding: 0 16px 30px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="emoji">🎄</div>
+  <h1 id="title">Ziemassvētku loterija</h1>
+  <p>Izvēlies savu vārdu un uzzini, kam šogad dāvināsi.</p>
+</header>
+
+<main>
+  <div class="card">
+    <div class="rules" id="rules"></div>
+
+    <!-- Ielāde -->
+    <section id="s-loading"><div class="spinner"></div></section>
+
+    <!-- Vārda izvēle -->
+    <section id="s-pick" hidden>
+      <h2>Kas tu esi?</h2>
+      <div class="progress"><div id="bar"></div></div>
+      <div class="progress-label" id="progress-label"></div>
+      <div class="names" id="names"></div>
+      <p class="note center" style="margin-top:16px">Ja jau esi izlozējis, spied uz sava vārda un ievadi savu PIN, lai redzētu rezultātu vēlreiz.</p>
+    </section>
+
+    <!-- Izloze: PIN izveide -->
+    <section id="s-draw" hidden>
+      <h2 id="draw-hello"></h2>
+      <p class="sub">Izdomā 4 ciparu PIN. Ar to vēlāk varēsi vēlreiz apskatīt savu rezultātu.</p>
+      <div class="warn">Izlozēt var tikai vienu reizi. Pārliecinies, ka šis tiešām ir <b>tavs</b> vārds.</div>
+      <label for="pin1">PIN</label>
+      <input class="pin" id="pin1" type="password" inputmode="numeric" pattern="\d*" maxlength="4" autocomplete="off">
+      <label for="pin2">PIN vēlreiz</label>
+      <input class="pin" id="pin2" type="password" inputmode="numeric" pattern="\d*" maxlength="4" autocomplete="off">
+      <div class="err" id="draw-err"></div>
+      <button class="btn" id="draw-btn">🎁 Izlozēt</button>
+      <button class="link" data-back>Tas nav mans vārds</button>
+    </section>
+
+    <!-- Atkārtota apskate -->
+    <section id="s-reveal" hidden>
+      <h2 id="reveal-hello"></h2>
+      <p class="sub">Tu jau esi izlozējis. Ievadi savu PIN, lai redzētu rezultātu.</p>
+      <label for="pin3">PIN</label>
+      <input class="pin" id="pin3" type="password" inputmode="numeric" pattern="\d*" maxlength="4" autocomplete="off">
+      <div class="err" id="reveal-err"></div>
+      <button class="btn" id="reveal-btn">Rādīt</button>
+      <button class="link" data-back>Atpakaļ</button>
+    </section>
+
+    <!-- Animācija -->
+    <section id="s-spin" class="center" hidden>
+      <div style="padding:24px 0"><span class="gift shake">🎁</span></div>
+      <p class="sub">Izlozējam...</p>
+    </section>
+
+    <!-- Rezultāts -->
+    <section id="s-result" class="center" hidden>
+      <div class="gift pop">🎁</div>
+      <p class="result-label">Tu dāvini</p>
+      <div class="result-name" id="result-name"></div>
+      <p class="note" id="result-note"></p>
+      <p class="note">🤫 Nevienam nesaki! Ja aizmirsīsi, atver šo pašu saiti, spied uz sava vārda un ievadi savu PIN.</p>
+      <button class="link" id="done-btn">Gatavs</button>
+    </section>
+
+    <!-- Kļūda -->
+    <section id="s-error" class="center" hidden>
+      <p style="font-size:40px;margin:8px 0">😕</p>
+      <p class="err" id="fatal"></p>
+      <button class="btn" onclick="location.reload()">Mēģināt vēlreiz</button>
+    </section>
+  </div>
+</main>
+<footer>Rezultāti ir šifrēti ar katra paša PIN. Tos neredz neviens cits, arī organizators.</footer>
+
+<script src="config.js"></script>
+<script>
+(function () {
+  var isLocal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  var API = isLocal ? '/api' : (window.LOTERIJA_API || '');
+  var state = null;
+  var current = null;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var sections = ['s-loading', 's-pick', 's-draw', 's-reveal', 's-spin', 's-result', 's-error'];
+  function show(id) {
+    sections.forEach(function (s) { $(s).hidden = s !== id; });
+    window.scrollTo(0, 0);
+  }
+  function fatal(msg) { $('fatal').textContent = msg; show('s-error'); }
+
+  function api(body) {
+    if (!body) return fetch(API + '?action=state').then(function (r) { return r.json(); });
+    // text/plain: pieprasījums bez CORS "preflight", ko Apps Script atbalsta
+    return fetch(API, { method: 'POST', body: JSON.stringify(body) }).then(function (r) { return r.json(); });
+  }
+
+  function load() {
+    show('s-loading');
+    if (!API) return fatal('Lapa vēl nav savienota ar loterijas serveri (config.js).');
+    api().then(function (s) {
+      if (!s.ok) return fatal(s.error || 'Neizdevās ielādēt.');
+      state = s;
+      render();
+      show('s-pick');
+    }).catch(function () { fatal('Neizdevās sazināties ar serveri. Pārbaudi internetu.'); });
+  }
+
+  function render() {
+    document.title = state.title;
+    $('title').textContent = state.title;
+    var rules = $('rules');
+    rules.innerHTML = '';
+    [state.budget && '💶 ' + state.budget, state.date && '📅 ' + state.date].filter(Boolean).forEach(function (t) {
+      var c = document.createElement('span'); c.className = 'chip'; c.textContent = t; rules.appendChild(c);
+    });
+    if (state.note) {
+      var n = document.createElement('p'); n.className = 'note center'; n.style.margin = '4px 0 0'; n.style.width = '100%';
+      n.textContent = state.note; rules.appendChild(n);
+    }
+    rules.hidden = !rules.children.length;
+
+    var pct = state.total ? Math.round(100 * state.drawnCount / state.total) : 0;
+    $('bar').style.width = pct + '%';
+    $('progress-label').textContent = 'Izlozējuši ' + state.drawnCount + ' no ' + state.total;
+
+    var box = $('names');
+    box.innerHTML = '';
+    state.participants.forEach(function (p) {
+      var b = document.createElement('button');
+      b.className = 'name' + (p.drawn ? ' done' : '');
+      b.textContent = p.name;
+      b.onclick = function () { choose(p); };
+      box.appendChild(b);
+    });
+  }
+
+  function choose(p) {
+    current = p;
+    ['pin1', 'pin2', 'pin3'].forEach(function (id) { $(id).value = ''; });
+    $('draw-err').textContent = ''; $('reveal-err').textContent = '';
+    if (p.drawn) {
+      $('reveal-hello').textContent = 'Sveiks, ' + p.name + '!';
+      show('s-reveal'); $('pin3').focus();
+    } else {
+      $('draw-hello').textContent = 'Sveiks, ' + p.name + '!';
+      show('s-draw'); $('pin1').focus();
+    }
+  }
+
+  function showResult(recipient) {
+    $('result-name').textContent = recipient;
+    $('result-note').textContent = state.budget ? 'Budžets: ' + state.budget + (state.date ? ' · ' + state.date : '') : '';
+    show('s-result');
+  }
+
+  function clean(v) { return v.replace(/\D/g, '').slice(0, 4); }
+  ['pin1', 'pin2', 'pin3'].forEach(function (id) {
+    $(id).addEventListener('input', function (e) { e.target.value = clean(e.target.value); });
+  });
+  $('pin1').addEventListener('input', function (e) { if (e.target.value.length === 4) $('pin2').focus(); });
+  $('pin2').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('draw-btn').click(); });
+  $('pin3').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('reveal-btn').click(); });
+
+  $('draw-btn').onclick = function () {
+    var a = $('pin1').value, b = $('pin2').value, err = $('draw-err');
+    if (a.length !== 4) { err.textContent = 'PIN jābūt 4 cipariem.'; return; }
+    if (a !== b) { err.textContent = 'PIN nesakrīt.'; return; }
+    show('s-spin');
+    var started = Date.now();
+    api({ action: 'draw', name: current.name, pin: a }).then(function (r) {
+      var wait = Math.max(0, 1800 - (Date.now() - started));
+      setTimeout(function () {
+        if (r.ok) { current.drawn = true; return showResult(r.recipient); }
+        if (r.alreadyDrawn) { current.drawn = true; choose(current); $('reveal-err').textContent = r.error; return; }
+        show('s-draw'); err.textContent = r.error || 'Neizdevās.';
+      }, wait);
+    }).catch(function () { show('s-draw'); err.textContent = 'Neizdevās sazināties ar serveri. Mēģini vēlreiz.'; });
+  };
+
+  $('reveal-btn').onclick = function () {
+    var pin = $('pin3').value, err = $('reveal-err'), btn = $('reveal-btn');
+    if (pin.length !== 4) { err.textContent = 'PIN jābūt 4 cipariem.'; return; }
+    btn.disabled = true; err.textContent = '';
+    api({ action: 'reveal', name: current.name, pin: pin }).then(function (r) {
+      btn.disabled = false;
+      if (r.ok) return showResult(r.recipient);
+      err.textContent = r.error || 'Neizdevās.';
+    }).catch(function () { btn.disabled = false; err.textContent = 'Neizdevās sazināties ar serveri.'; });
+  };
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-back]'), function (b) {
+    b.onclick = function () { show('s-pick'); };
+  });
+  $('done-btn').onclick = load;
+
+  load();
+})();
+</script>
+</body>
+</html>
