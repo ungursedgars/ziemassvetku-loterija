@@ -609,7 +609,7 @@
   var AVATARS = ['🦌', '⛄', '🎅', '🧝', '🐧', '🦊', '🍪', '⭐', '🔔', '🧦', '🎀', '🍭', '❄️', '🕯️', '🐻‍❄️', '🧸'];
   function chips(el) {
     el.innerHTML = '';
-    [state.budget && '💶 ' + state.budget, state.date && '📅 ' + state.date].filter(Boolean).forEach(function (t) {
+    [state.date && '📅 ' + state.date].filter(Boolean).forEach(function (t) {
       var c = document.createElement('span'); c.className = 'chip'; c.textContent = t; el.appendChild(c);
     });
     el.hidden = !el.children.length;
